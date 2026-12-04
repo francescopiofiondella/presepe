@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Presepe Vivente</title>
+<style>
+  :root { --gold:#e8c77a; --ink:#1a1306; --night:#0b1030; --card:rgba(18,14,30,.86); }
+  * { box-sizing: border-box; }
+  html,body { margin:0; height:100%; background:var(--night); color:#f4ead2; font-family: Georgia, 'Times New Roman', serif; overflow:hidden; touch-action:none; }
+  canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .screen { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:16px;
+    background: radial-gradient(ellipse at 50% 20%, #24306b 0%, #0b1030 70%); z-index:10; overflow:auto; }
+  .screen.hidden { display:none; }
+  .panel { width:min(760px,100%); background:var(--card); border:1px solid #5a4a2a; border-radius:14px; padding:22px; max-height:100%; overflow:auto; }
+  h1 { margin:0 0 4px; font-weight:normal; color:var(--gold); font-size:28px; letter-spacing:.5px; }
+  .sub { margin:0 0 16px; color:#b9ad90; font-size:14px; }
+  label { font-size:13px; color:#b9ad90; display:block; margin-bottom:6px; }
+  input[type=text] { width:100%; padding:11px 12px; font:inherit; font-size:16px; background:#120e1e; color:#fff; border:1px solid #5a4a2a; border-radius:8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; margin:14px 0; }
+  .ch { text-align:left; padding:10px 12px; background:#171226; border:1px solid #3a3050; border-radius:10px; color:inherit; font:inherit; cursor:pointer; position:relative; }
+  .ch b { display:block; font-size:15px; }
+  .ch small { color:#a99d85; font-size:12px; }
+  .ch i { position:absolute; right:10px; top:10px; width:12px; height:12px; border-radius:50%; border:1px solid #fff4; }
+  .ch.sel { border-color:var(--gold); background:#2a2036; }
+  .ch.taken { opacity:.35; cursor:not-allowed; }
+  .ch.taken small::after { content:" · scelto da " attr(data-by); }
+  button.go { width:100%; padding:13px; font:inherit; font-size:17px; background:var(--gold); color:var(--ink); border:0; border-radius:10px; cursor:pointer; }
+  button.go:disabled { opacity:.4; cursor:not-allowed; }
+  .err { color:#ff9a8a; min-height:20px; font-size:14px; margin:8px 0 0; }
+  .count { float:right; font-size:13px; color:#b9ad90; }
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:5; }
+  #hud > * { pointer-events:auto; }
+  #tags { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:4; }
+  .tag { position:absolute; transform:translate(-50%,-100%); text-align:center; white-space:nowrap; text-shadow:0 1px 3px #000; font-size:13px; }
+  .tag .nm { padding:1px 7px; border-radius:9px; background:#0008; }
+  .tag .bubble { display:block; max-width:220px; white-space:normal; margin:0 auto 3px; padding:5px 9px; border-radius:10px; background:#fff; color:#111; text-shadow:none; font-size:13px; }
+  .tag.me .nm { background:#e8c77acc; color:#1a1306; text-shadow:none; }
+  #log { position:absolute; right:10px; top:10px; width:min(300px,45vw); max-height:34vh; overflow:hidden; font-size:13px; display:flex; flex-direction:column; justify-content:flex-end; gap:3px; pointer-events:none !important; }
+  #log div { background:#0009; padding:4px 8px; border-radius:6px; }
+  #top { position:absolute; left:10px; top:10px; background:#0009; padding:6px 10px; border-radius:8px; font-size:13px; }
+  #bottom { position:absolute; left:0; right:0; bottom:0; padding:10px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  #target { display:none; background:var(--card); border:1px solid #5a4a2a; border-radius:12px; padding:8px 10px; max-width:min(560px,100%); }
+  #target .who { font-size:13px; color:#cdbf9a; margin-bottom:6px; text-align:center; }
+  #target .btns { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  #target button { padding:8px 12px; font:inherit; font-size:14px; background:#2a2036; color:#f4ead2; border:1px solid #6a5a3a; border-radius:8px; cursor:pointer; }
+  #chatrow { display:flex; gap:6px; width:min(560px,100%); }
+  #chatrow input { flex:1; padding:10px; font:inherit; font-size:15px; background:#120e1ecc; color:#fff; border:1px solid #5a4a2a; border-radius:8px; }
+  #chatrow button { padding:10px 14px; font:inherit; background:var(--gold); color:var(--ink); border:0; border-radius:8px; cursor:pointer; }
+  #leave { position:absolute; left:10px; top:48px; padding:6px 10px; font:inherit; font-size:13px; background:#0009; color:#f4ead2; border:1px solid #5a4a2a; border-radius:8px; cursor:pointer; }
+  #help { position:absolute; left:10px; top:84px; font-size:12px; color:#cdbf9a; background:#0007; padding:5px 8px; border-radius:6px; }
+  #joy { position:absolute; left:22px; bottom:96px; width:120px; height:120px; border-radius:50%; background:#fff2; border:1px solid #fff4; display:none; touch-action:none; }
+  #joy i { position:absolute; left:40px; top:40px; width:40px; height:40px; border-radius:50%; background:#fff6; }
+  @media (pointer:coarse) { #joy { display:block; } #help { display:none; } }
+  #loading { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px; background:var(--night); }
+  #loading .bar { width:min(320px,70vw); height:8px; background:#fff2; border-radius:4px; overflow:hidden; }
+  #loading .bar div { height:100%; width:0; background:var(--gold); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tags"></div>
+
+<div id="login" class="screen">
+  <div class="panel">
+    <h1>Presepe Vivente <span class="count" id="count"></span></h1>
+    <p class="sub">Scegli un personaggio ed entra a Betlemme. Massimo 15 persone insieme.</p>
+    <label for="nick">Il tuo nome</label>
+    <input id="nick" type="text" maxlength="24" autocomplete="off" placeholder="es. Marta">
+    <div class="grid" id="grid"></div>
+    <button class="go" id="enter" disabled>Entra nel presepe</button>
+    <p class="err" id="err"></p>
+  </div>
+</div>
+
+<div id="loading"><div>Costruisco Betlemme…</div><div class="bar"><div id="lbar"></div></div><small id="lpct"></small></div>
+
+<div id="hud" style="display:none">
+  <div id="top"></div>
+  <button id="leave">Esci</button>
+  <div id="help">WASD/frecce: cammina · Maiusc: corri · trascina: ruota · rotella: zoom · Invio: scrivi</div>
+  <div id="log"></div>
+  <div id="joy"><i></i></div>
+  <div id="bottom">
+    <div id="target"><div class="who"></div><div class="btns"></div></div>
+    <form id="chatrow"><input id="chat" maxlength="200" placeholder="Scrivi qualcosa a chi ti è vicino…" autocomplete="off"><button>Invia</button></form>
+  </div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>
