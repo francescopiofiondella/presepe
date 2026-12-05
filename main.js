@@ -130,6 +130,12 @@ function startGame(session, gltf, map, nick) {
   const lights = [];
   gltf.scene.traverse((o) => { if (o.isPointLight || o.isSpotLight) lights.push(o); });
   lights.sort((a, b) => b.intensity - a.intensity).slice(16).forEach((l) => { l.visible = false; });
+  // Le luci di Blender sono molto più forti di quanto serve in three.js: le riduciamo.
+  // Si può regolare dall'indirizzo: ?luce=0.03 (più scuro) o ?luce=0.1 (più chiaro); ?esp=0.8 cambia l'esposizione.
+  const qs = new URLSearchParams(location.search);
+  const LIGHT_SCALE = parseFloat(qs.get('luce')) || 0.05;
+  lights.forEach((l) => { l.intensity *= LIGHT_SCALE; });
+  renderer.toneMappingExposure = parseFloat(qs.get('esp')) || 1;
 
   // Animazione della stella
   const mixer = new THREE.AnimationMixer(gltf.scene);
