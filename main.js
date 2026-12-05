@@ -52,7 +52,9 @@ async function refreshLobby() {
     }
     if (selected && taken.has(selected)) selected = null;
     syncLobby();
-  } catch { /* riprova al prossimo giro */ }
+    if (!l.characters.length) $('err').textContent = 'Nessun personaggio trovato: controlla che i dati (02_dati.sql) siano caricati.';
+    else if (!joining) $('err').textContent = '';
+  } catch (e) { if (!joining) $('err').textContent = 'Impossibile caricare i personaggi: ' + (e.message || e); console.warn('Lobby:', e); }
 }
 function syncLobby() {
   for (const b of $('grid').children) b.classList.toggle('sel', b.dataset.id === selected);
