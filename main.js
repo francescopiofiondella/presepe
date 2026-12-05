@@ -28,20 +28,22 @@ const modelPromise = new Promise((ok, ko) => {
     setSt('st-model', `✓ Modello 3D pronto (${((performance.now() - t0) / 1000).toFixed(0)} s)`, 'ok'); ok(g);
   }, (e) => {
     const sec = ((performance.now() - t0) / 1000).toFixed(0);
-    if (e.lengthComputable && e.total) {
-      loadPct = e.loaded / e.total; const pct = Math.round(loadPct * 100);
+    if (e.lengthComputable && e.total && e.loaded <= e.total) {
+      loadPct = e.loaded / e.total; const pct = Math.min(99, Math.round(loadPct * 100));
       $('lbar').style.width = $('mbar').style.width = pct + '%'; $('lpct').textContent = pct + '%';
       setSt('st-model', `⏳ Modello 3D: ${pct}% (${mb(e.loaded)} / ${mb(e.total)} MB, ${sec} s)`);
     } else {
       setSt('st-model', `⏳ Modello 3D: scaricati ${mb(e.loaded)} MB (${sec} s)`);
-      $('lpct').textContent = mb(e.loaded) + ' MB';
+      $('lpct').textContent = mb(e.loaded) + ' MB scaricati';
     }
   }, (e) => {
     setSt('st-model', '❌ Modello 3D non caricato: ' + (e && e.message ? e.message : 'file non trovato (' + MODEL_URL + ')'), 'bad'); ko(e);
   });
 });
 modelPromise.catch(() => {});
+setSt('st-map', '⏳ Mappa: caricamento…');
 const mapPromise = net.getMap();
+mapPromise.then(() => setSt('st-map', '✓ Mappa caricata', 'ok'), (e) => setSt('st-map', '❌ Mappa non caricata: ' + (e.message || e), 'bad'));
 
 /* ---------------- schermata di accesso ---------------- */
 let selected = null, joining = false, lobbyTimer;
@@ -87,10 +89,12 @@ refreshLobby(); lobbyTimer = setInterval(refreshLobby, 2500);
 
 $('enter').onclick = async () => {
   joining = true; syncLobby(); $('err').textContent = '';
+  let joinedOk = false;
   try {
     const nick = $('nick').value.trim();
     try { localStorage.setItem('presepe_nick', nick); } catch {}
     const j = await net.join(nick, selected);
+    joinedOk = true;
     clearInterval(lobbyTimer);
     $('login').classList.add('hidden');
     $('loading').style.display = 'flex';
@@ -98,7 +102,11 @@ $('enter').onclick = async () => {
     $('loading').style.display = 'none';
     startGame(j, gltf, map, nick);
   } catch (e) {
-    joining = false; $('err').textContent = e.message; refreshLobby();
+    joining = false; $('err').textContent = e.message;
+    if (joinedOk) { try { net.leave(); } catch {} }
+    $('loading').style.display = 'none'; $('login').classList.remove('hidden');
+    clearInterval(lobbyTimer); lobbyTimer = setInterval(refreshLobby, 2500);
+    refreshLobby();
   }
 };
 
