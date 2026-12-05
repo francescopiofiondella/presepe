@@ -55,6 +55,11 @@
   #loading { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px; background:var(--night); }
   #loading .bar { width:min(320px,70vw); height:8px; background:#fff2; border-radius:4px; overflow:hidden; }
   #loading .bar div { height:100%; width:0; background:var(--gold); }
+  #status { margin:12px 0 4px; font-size:13px; color:#b9ad90; display:flex; flex-direction:column; gap:6px; }
+  #status .pbar { height:6px; background:#fff2; border-radius:3px; overflow:hidden; margin-top:4px; }
+  #status .pbar div { height:100%; width:0; background:var(--gold); transition:width .2s; }
+  #status .ok { color:#9fd6a0; } #status .bad { color:#ff9a8a; }
+  #st-hint { color:#e8c77a; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -74,6 +79,12 @@
     <label for="nick">Il tuo nome</label>
     <input id="nick" type="text" maxlength="24" autocomplete="off" placeholder="es. Marta">
     <div class="grid" id="grid"></div>
+    <div id="status">
+      <div id="st-boot">⏳ Avvio…</div>
+      <div id="st-lobby">⏳ Personaggi: in attesa…</div>
+      <div><div id="st-model">⏳ Modello 3D: in attesa…</div><div class="pbar"><div id="mbar"></div></div></div>
+      <div id="st-hint"></div>
+    </div>
     <button class="go" id="enter" disabled>Entra nel presepe</button>
     <p class="err" id="err"></p>
   </div>
@@ -94,5 +105,10 @@
 </div>
 
 <script type="module" src="./main.js"></script>
+<script>
+  document.querySelector('script[src="./main.js"]').addEventListener('error', () => { document.getElementById('st-boot').innerHTML = '❌ Impossibile caricare main.js'; });
+  window.addEventListener('unhandledrejection', (e) => { const b = document.getElementById('st-boot'); if (b) { b.className = 'bad'; b.textContent = '❌ Errore: ' + (e.reason && e.reason.message || e.reason); } });
+  window.addEventListener('error', (e) => { const b = document.getElementById('st-boot'); if (b && !/ResizeObserver/.test(e.message)) { b.className = 'bad'; b.textContent = '❌ Errore: ' + e.message; } });
+</script>
 </body>
 </html>

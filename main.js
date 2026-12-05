@@ -17,11 +17,30 @@ catch (e) { document.body.insertAdjacentHTML('beforeend', `<p style="position:fi
 
 /* ---------------- caricamento modello (parte subito, in parallelo al login) ---------------- */
 let loadPct = 0;
+const mb = (n) => (n / 1048576).toFixed(1);
+const setSt = (id, txt, cls = '') => { const el = $(id); if (el) { el.textContent = txt; el.className = cls; } };
+setSt('st-boot', '✓ Applicazione avviata', 'ok');
+setSt('st-model', '⏳ Modello 3D: connessione…');
+const t0 = performance.now();
 const modelPromise = new Promise((ok, ko) => {
-  new GLTFLoader().load(MODEL_URL, ok, (e) => {
-    if (e.lengthComputable) { loadPct = e.loaded / e.total; $('lbar').style.width = (loadPct * 100) + '%'; $('lpct').textContent = Math.round(loadPct * 100) + '%'; }
-  }, ko);
+  new GLTFLoader().load(MODEL_URL, (g) => {
+    $('mbar').style.width = '100%';
+    setSt('st-model', `✓ Modello 3D pronto (${((performance.now() - t0) / 1000).toFixed(0)} s)`, 'ok'); ok(g);
+  }, (e) => {
+    const sec = ((performance.now() - t0) / 1000).toFixed(0);
+    if (e.lengthComputable && e.total) {
+      loadPct = e.loaded / e.total; const pct = Math.round(loadPct * 100);
+      $('lbar').style.width = $('mbar').style.width = pct + '%'; $('lpct').textContent = pct + '%';
+      setSt('st-model', `⏳ Modello 3D: ${pct}% (${mb(e.loaded)} / ${mb(e.total)} MB, ${sec} s)`);
+    } else {
+      setSt('st-model', `⏳ Modello 3D: scaricati ${mb(e.loaded)} MB (${sec} s)`);
+      $('lpct').textContent = mb(e.loaded) + ' MB';
+    }
+  }, (e) => {
+    setSt('st-model', '❌ Modello 3D non caricato: ' + (e && e.message ? e.message : 'file non trovato (' + MODEL_URL + ')'), 'bad'); ko(e);
+  });
 });
+modelPromise.catch(() => {});
 const mapPromise = net.getMap();
 
 /* ---------------- schermata di accesso ---------------- */
@@ -30,6 +49,7 @@ const taken = new Set();
 async function refreshLobby() {
   try {
     const l = await net.getLobby();
+    setSt('st-lobby', `✓ Personaggi caricati (${l.characters.length})`, 'ok');
     $('count').textContent = `${l.players}/${l.max} presenti`;
     const grid = $('grid');
     if (!grid.children.length || grid.children.length !== l.characters.length) {
@@ -52,16 +72,17 @@ async function refreshLobby() {
     }
     if (selected && taken.has(selected)) selected = null;
     syncLobby();
-    if (!l.characters.length) $('err').textContent = 'Nessun personaggio trovato: controlla che i dati (02_dati.sql) siano caricati.';
-    else if (!joining) $('err').textContent = '';
-  } catch (e) { if (!joining) $('err').textContent = 'Impossibile caricare i personaggi: ' + (e.message || e); console.warn('Lobby:', e); }
+    if (!l.characters.length) setSt('st-lobby', '❌ Nessun personaggio nel database (controlla 02_dati.sql)', 'bad');
+  } catch (e) { setSt('st-lobby', '❌ Personaggi non caricati: ' + (e.message || e), 'bad'); console.warn('Lobby:', e); }
 }
 function syncLobby() {
   for (const b of $('grid').children) b.classList.toggle('sel', b.dataset.id === selected);
   $('enter').disabled = joining || !selected || !$('nick').value.trim();
+  $('st-hint').textContent = joining ? '' : !$('nick').value.trim() ? '👉 Scrivi il tuo nome' : !selected ? '👉 Scegli un personaggio' : '';
 }
 $('nick').addEventListener('input', syncLobby);
 try { $('nick').value = localStorage.getItem('presepe_nick') || ''; } catch {}
+setSt('st-lobby', '⏳ Personaggi: caricamento…');
 refreshLobby(); lobbyTimer = setInterval(refreshLobby, 2500);
 
 $('enter').onclick = async () => {
